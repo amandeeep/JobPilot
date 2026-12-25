@@ -1,12 +1,12 @@
-const express = require('express');
-
+import express from 'express';
+import {pool} from './src/configs/postgres.dp.js';
+import { source } from './src/api.provider/greenhouse/greenhouse.js';
+await pool.query("SELECT 1");
 const app = express();
-
 app.get('/', (req, res) => {
-    res.send('Backend is running!');
+    console.log(source);
+    res.send('Hello World!');
 });
-
-app.listen(5000, () => {
-    console.log(`Server is listening at port `);
-    
+app.listen(3000, () => {
+    console.log('Server is running on port 3000');
 })
