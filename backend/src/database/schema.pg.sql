@@ -1,4 +1,22 @@
--- Run in the Neon SQL editor for a new or existing JobPilot database.
+-- npm run db:init applies this schema and imports the company directories.
+
+CREATE TABLE IF NOT EXISTS companies (
+  id          BIGSERIAL PRIMARY KEY,
+  company_key TEXT NOT NULL UNIQUE,
+  name        TEXT NOT NULL,
+  website     TEXT,
+  country     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS company_providers (
+  source       TEXT NOT NULL,
+  board_token  TEXT NOT NULL,
+  company_id   BIGINT NOT NULL REFERENCES companies(id),
+  careers_url  TEXT NOT NULL,
+  PRIMARY KEY (source, board_token)
+);
+
+CREATE INDEX IF NOT EXISTS company_providers_company_idx ON company_providers (company_id);
 
 CREATE TABLE IF NOT EXISTS jobs (
   id            BIGSERIAL PRIMARY KEY,
@@ -27,6 +45,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 
 -- CREATE TABLE IF NOT EXISTS does not update older installations.
+-- Keep the original company text as a fallback for unmapped boards.
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS company_id BIGINT REFERENCES companies(id);
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS language TEXT;
 DO $$
 BEGIN
@@ -43,9 +63,11 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS jobs_search_idx      ON jobs USING GIN (search);
-CREATE INDEX IF NOT EXISTS jobs_posted_idx      ON jobs (posted_at DESC) WHERE is_active;
+CREATE INDEX IF NOT EXISTS jobs_recent_idx      ON jobs (posted_at DESC NULLS LAST, id DESC) WHERE is_active;
 CREATE INDEX IF NOT EXISTS jobs_fingerprint_idx ON jobs (fingerprint);
 CREATE INDEX IF NOT EXISTS jobs_board_idx       ON jobs (source, board_token);
+CREATE INDEX IF NOT EXISTS jobs_company_idx     ON jobs (company_id) WHERE company_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS jobs_unmapped_idx    ON jobs (id) WHERE is_active AND company_id IS NULL;
 
 -- One row per company: tracks when it was last refreshed, so the worker
 -- knows what is due and can continue where it stopped after a crash.
