@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     workplace_type IN ('Remote', 'Hybrid', 'Onsite')
   ),
   language      TEXT,                    -- posting language supplied by the provider
-  --salary_min    INTEGER,
-  --salary_max    INTEGER,
+  salary_min    INTEGER,
+  salary_max    INTEGER,
   --currency      TEXT,
   posted_at     TIMESTAMPTZ,
   apply_url     TEXT NOT NULL,

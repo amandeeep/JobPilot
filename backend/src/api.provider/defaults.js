@@ -1,7 +1,11 @@
 import { fileURLToPath } from "node:url";
 
 export const defaults = {
-  tokensPath: fileURLToPath(new URL("./files/greenhouse_board_tokens.json", import.meta.url)),
+  greenhouseTokensPath: fileURLToPath(new URL("./greenhouse/files/greenhouse_board_tokens.json", import.meta.url)),
+  leverTokensPath: fileURLToPath(new URL("./lever/files/lever_slugs.json", import.meta.url)),
+  leverEuTokensPath: fileURLToPath(new URL("./lever/files/lever_eu_slugs.json", import.meta.url)),
+  leverPageSize: 100,
+  leverMaxPages: 100,
   greenhouseApiUrl: "https://boards-api.greenhouse.io/v1/boards",
   leverApiUrlGlobal: "https://api.lever.co/v0/postings",
   leverApiUrlEu: "https://api.eu.lever.co/v0/postings",

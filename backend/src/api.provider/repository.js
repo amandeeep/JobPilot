@@ -1,5 +1,5 @@
-import { defaults } from "./defaults.greenhouse.js";
-import { pool } from "../../configs/postgres.dp.js";
+import { defaults } from "./defaults.js";
+import { pool } from "../configs/postgres.dp.js";
 
 // token -> time of last attempt, for every company we have tried before
 export async function getLastAttempts(source) {
