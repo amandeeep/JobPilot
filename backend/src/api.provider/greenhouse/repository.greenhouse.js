@@ -26,31 +26,31 @@ export async function saveBoardJobs(source, boardToken, jobList) {
 
       await client.query(
         `INSERT INTO jobs (source, board_token, source_job_id, company, title, location,
-                           is_remote, posted_at, apply_url, description, fingerprint,
+                           workplace_type, language, posted_at, apply_url, fingerprint,
                            last_seen_at, is_active)
          SELECT $1::text, $2::text, u.source_job_id, u.company, u.title, u.location,
-                u.is_remote, u.posted_at, u.apply_url, u.description, u.fingerprint,
+                u.workplace_type, u.language, u.posted_at, u.apply_url, u.fingerprint,
                 now(), true
-         FROM unnest($3::text[], $4::text[], $5::text[], $6::text[], $7::boolean[],
-                     $8::timestamptz[], $9::text[], $10::text[], $11::text[])
-              AS u(source_job_id, company, title, location, is_remote,
-                   posted_at, apply_url, description, fingerprint)
+         FROM unnest($3::text[], $4::text[], $5::text[], $6::text[], $7::text[],
+                     $8::text[], $9::timestamptz[], $10::text[], $11::text[])
+              AS u(source_job_id, company, title, location, workplace_type, language,
+                   posted_at, apply_url, fingerprint)
          ON CONFLICT (source, source_job_id) DO UPDATE SET
            company = EXCLUDED.company,
            title = EXCLUDED.title,
            location = EXCLUDED.location,
-           is_remote = EXCLUDED.is_remote,
+           workplace_type = EXCLUDED.workplace_type,
+           language = EXCLUDED.language,
            posted_at = EXCLUDED.posted_at,
            apply_url = EXCLUDED.apply_url,
-           description = EXCLUDED.description,
            fingerprint = EXCLUDED.fingerprint,
            last_seen_at = now(),
            is_active = true`,
         [
           source, boardToken,
           col("source_job_id"), col("company"), col("title"), col("location"),
-          col("is_remote"), col("posted_at"), col("apply_url"),
-          col("description"), col("fingerprint"),
+          col("workplace_type"), col("language"), col("posted_at"),
+          col("apply_url"), col("fingerprint"),
         ]
       );
     }

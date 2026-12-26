@@ -8,7 +8,7 @@ import { makeFingerprint, sleep } from "./utils.greenhouse.js";
 export const source = "greenhouse";
 
 async function request(boardToken) {
-  const url = `${defaults.greenhouseApiUrl}/${encodeURIComponent(boardToken)}/jobs?content=true`;
+  const url = `${defaults.greenhouseApiUrl}/${encodeURIComponent(boardToken)}/jobs`;
 
   for (let attempt = 1; attempt <= defaults.maxAttempts; attempt++) {
     try {
@@ -28,6 +28,23 @@ async function request(boardToken) {
   }
 }
 
+function workplaceType(metadata, location) {
+  const value = Array.isArray(metadata)
+    ? metadata.find((item) => item?.name === "Workplace Type")?.value
+    : null;
+  const label = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  if (typeof label === "string") {
+    switch (label.trim().toLowerCase()) {
+      case "remote": return "Remote";
+      case "hybrid": return "Hybrid";
+      case "on-site":
+      case "on site":
+      case "onsite": return "Onsite";
+    }
+  }
+  return /\bremote\b/i.test(location ?? "") ? "Remote" : null;
+}
+
 function normalize(boardToken, job) {
   if (!job.id || !job.title || !job.absolute_url) return null;
 
@@ -40,10 +57,10 @@ function normalize(boardToken, job) {
     company,
     title,
     location,
-    is_remote: location ? /remote/i.test(location) : null,
+    workplace_type: workplaceType(job.metadata, location),
+    language: typeof job.language === "string" ? job.language.trim() || null : null,
     posted_at: job.first_published || job.updated_at || null,
     apply_url: job.absolute_url,
-    description: job.content || null, // Greenhouse sends this HTML-escaped
     fingerprint: makeFingerprint(company, title, location),
   };
 }
