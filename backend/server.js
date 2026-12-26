@@ -1,5 +1,5 @@
 import express from 'express';
-import {pool} from './src/configs/postgres.dp.js';
+import {pool} from './src/configs/postgres.db.js';
 import { source } from './src/api.provider/greenhouse/greenhouse.js';
 await pool.query("SELECT 1");
 const app = express();

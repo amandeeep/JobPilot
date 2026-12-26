@@ -1,13 +1,13 @@
 import { defaults } from "./defaults.js";
-import { pool } from "../configs/postgres.dp.js";
+import { pool } from "../configs/postgres.db.js";
 
-// token -> time of last attempt, for every company we have tried before
+// token -> { at, error } of the last attempt, for every company we have tried before
 export async function getLastAttempts(source) {
   const { rows } = await pool.query(
-    "SELECT board_token, last_attempt_at FROM board_sync WHERE source = $1",
+    "SELECT board_token, last_attempt_at, last_error FROM board_sync WHERE source = $1",
     [source]
   );
-  return new Map(rows.map((row) => [row.board_token, row.last_attempt_at]));
+  return new Map(rows.map((row) => [row.board_token, { at: row.last_attempt_at, error: row.last_error }]));
 }
 
 // Saves all jobs of one company and closes the ones that disappeared,
@@ -44,8 +44,14 @@ export async function saveBoardJobs(source, boardToken, jobList) {
            posted_at = EXCLUDED.posted_at,
            apply_url = EXCLUDED.apply_url,
            fingerprint = EXCLUDED.fingerprint,
-           last_seen_at = now(),
-           is_active = true`,
+           is_active = true
+         -- Unchanged jobs are skipped, so a refresh only writes what really changed.
+         -- (last_seen_at is therefore only set when a job is first inserted.)
+         WHERE (jobs.company, jobs.title, jobs.location, jobs.workplace_type, jobs.language,
+                jobs.posted_at, jobs.apply_url, jobs.fingerprint, jobs.is_active)
+           IS DISTINCT FROM
+               (EXCLUDED.company, EXCLUDED.title, EXCLUDED.location, EXCLUDED.workplace_type,
+                EXCLUDED.language, EXCLUDED.posted_at, EXCLUDED.apply_url, EXCLUDED.fingerprint, true)`,
         [
           source, boardToken,
           col("source_job_id"), col("company"), col("title"), col("location"),
@@ -82,7 +88,8 @@ export async function saveBoardJobs(source, boardToken, jobList) {
   }
 }
 
-// A failed fetch never closes any jobs; we only remember the error and retry later.
+// A failed fetch never closes any jobs by itself; we only remember the error and retry later.
+// (The one exception is a 404, handled by closeBoard below.)
 export async function recordFailure(source, boardToken, message) {
   await pool.query(
     `INSERT INTO board_sync (source, board_token, last_attempt_at, last_error)
@@ -90,5 +97,13 @@ export async function recordFailure(source, boardToken, message) {
      ON CONFLICT (source, board_token) DO UPDATE SET
        last_attempt_at = now(), last_error = EXCLUDED.last_error`,
     [source, boardToken, message]
+  );
+}
+
+// The company's board no longer exists (HTTP 404): close everything we stored for it.
+export async function closeBoard(source, boardToken) {
+  await pool.query(
+    "UPDATE jobs SET is_active = false WHERE source = $1 AND board_token = $2 AND is_active",
+    [source, boardToken]
   );
 }

@@ -16,7 +16,8 @@ export async function getJson(url) {
       const retryable = !status || status === 429 || status >= 500;
       if (!retryable || attempt >= defaults.maxAttempts) {
         if (!status) throw error;
-        throw new Error(`HTTP ${status}`, { cause: error });
+        // .status lets the worker tell "board is gone" (404) from temporary failures
+        throw Object.assign(new Error(`HTTP ${status}`, { cause: error }), { status });
       }
       await sleep(1000 * 2 ** (attempt - 1));
     }
